@@ -18,4 +18,4 @@
 
 列出會影響下載或升級決定的限制，以及可行處理方式。
 
-<!-- 此檔供人工撰寫時使用，不是 GitHub 自動辨識的 Release body 設定。v8.12 正文位於 docs/releases/。 -->
+<!-- 此檔供人工撰寫時使用，不是 GitHub 自動辨識的 Release body 設定。v8.21 正文位於 docs/releases/。 -->

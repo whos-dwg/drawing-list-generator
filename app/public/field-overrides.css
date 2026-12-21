@@ -1,5 +1,11 @@
 /* Original underline field treatment requested for the compact user options. */
 .mapping-config { min-width: 0; }
+.batch-scan-status { margin-top:18px; padding:18px 22px; border:1px solid #ba6b13; border-left:4px solid #ba6b13; background:#fff8e9; }
+.batch-scan-status > div { display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
+.batch-scan-status p { flex:1 1 300px; margin:0; font-size:13px; line-height:1.7; }
+.batch-scan-status ul { margin:14px 0 0; padding:0; list-style:none; }
+.batch-scan-status li { display:grid; gap:5px; padding:12px 0; border-top:1px solid #ddc8a7; font-size:12px; overflow-wrap:anywhere; }
+.batch-scan-status li small { color:var(--muted); font:10px Consolas,monospace; }
 .mapping-config .cad-input-settings { margin: 0 0 28px; border: 1px solid var(--ink); }
 .cad-input-settings > summary { padding: 15px 18px; background: var(--ink); color: var(--white); letter-spacing: .06em; }
 .cad-input-body { padding: 20px; }
@@ -87,6 +93,9 @@
 @media (max-width: 720px) {
   .hero.hero-cover {
     margin-top: 14px;
+  }
+  .header-actions .system {
+    display: inline-block;
   }
 }
 
@@ -240,3 +249,28 @@ tr.row-focus {
 @media (prefers-reduced-motion: reduce) {
   .back-to-top { transition: none; }
 }
+
+.register-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#registerSummary { margin: 8px 0 0; }
+.register-table thead th { white-space: nowrap; }
+.register-table .purpose-heading td { border-top: 2px solid var(--ink); font-weight: bold; }
+.register-table .tender td { background: #ebf6ef; }
+.register-table .purpose-heading td, .register-table .purpose td, .register-table .tender td { white-space: pre; }
+.register-table tbody th { background: #f4f2ed; color: var(--ink); text-align: right; font: 12px Consolas, monospace; }
+.register-table td { min-width: 2.5rem; white-space: pre-wrap; }
+.register-table td[data-role="title"] { min-width: 18rem; }
+.register-table .category td { background: white; font-weight: normal; }
+.register-table .category .category-band { background: #c0c0c0; font-weight: bold; }
+
+.frame-review td { background: #fbf5de; }
+.frame-review td > div, .sheet-choices { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.frame-review button { margin-left: auto; }
+.sheet-choices { margin: 12px 0; }
+.local-data { margin-top: 16px; }
+.local-data summary, #batchDetails summary { cursor: pointer; }
+.local-data p, #batchFiles { font-size: 13px; }
+#batchFiles { list-style: none; padding-left: 0; }
+#batchFiles li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin: 5px 0; }
+#partialBatchLabel { display: block; margin-top: 12px; }
+.batch-scan-status:not(.has-failures) { border-color: var(--line); background: rgba(255,255,255,.5); }
+.remove-file { margin-left: auto; cursor: pointer; color: var(--ink); background: transparent; border: 1px solid var(--line); }

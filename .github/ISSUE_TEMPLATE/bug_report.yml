@@ -10,14 +10,14 @@ body:
     id: app_version
     attributes:
       label: 程式版本
-      placeholder: "例如 v8.12 / 2026.10.30-v8.12"
+      placeholder: "例如 v8.21"
     validations:
       required: true
   - type: textarea
     id: environment
     attributes:
       label: 執行環境
-      description: Windows、AutoCAD 年份、Excel 版本及位元架構；XLS 問題也請說明 ACE Provider。
+      description: Windows、AutoCAD 年份、Excel 版本及位元架構；分頁問題請附印表機型號。
     validations:
       required: true
   - type: dropdown

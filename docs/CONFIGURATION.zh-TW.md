@@ -6,7 +6,7 @@
 
 `app/server.mjs` 從 `app/core.mjs` 匯入 `defaultPreset`，並透過 `/api/preset` 提供給頁面。`app/presets/hba-drawing-list.json` 是隨附的設定參考檔，現行服務不會自動載入它。
 
-v8.13 的 CAD INPUT 可儲存圖塊名稱與屬性映射至 `app/local-settings.json`，服務啟動時還原；RESET TO DEFAULT 也會保存預設 CAD 輸入。Excel 工作表、起點與公式仍只在目前頁面工作階段編輯。分類設定區只顯示規則，沒有編輯或儲存按鈕。若要永久修改預設值，須編輯 `core.mjs` 的 `defaultPreset`，重啟服務後重新整理頁面。
+CAD INPUT 可儲存圖塊名稱與屬性映射至 `%LOCALAPPDATA%\DrawingList\local-settings.json`，服務啟動時還原；RESET TO DEFAULT 也會保存預設 CAD 輸入。Excel 工作表、起點與公式仍只在目前頁面工作階段編輯。分類設定區只顯示規則，沒有編輯或儲存按鈕。若要永久修改預設值，須編輯 `core.mjs` 的 `defaultPreset`，重啟服務後重新整理頁面。
 
 預設名稱 `HBA Drawing List` 是來源設定標籤，不代表任何機構對此專案的背書。
 
@@ -19,9 +19,9 @@ v8.13 的 CAD INPUT 可儲存圖塊名稱與屬性映射至 `app/local-settings.
 | Size | C9 | `{SHEET_SIZE}` |
 | Current Batch | D9 | `{ISSUED_THIS_BATCH}` |
 
-工作表預設為 `Drawing List`。儲存格格式須為英文字母欄名加上正整數列號，例如 `B9` 或 `AA12`；目前驗證未檢查是否超過 Excel 最大列／欄數。
+工作表預設為 `Drawing List`。儲存格格式須為英文字母欄名加上正整數列號，例如 `B9` 或 `AA12`；系統會檢查 XLS 或 XLSX 的列欄上限。
 
-每個輸出列依其索引加到各欄位的起始列，分類與空白列也包含在索引內。多個欄位若設定相同儲存格，可能覆蓋彼此，應自行避免。
+每個輸出列依其索引加到各欄位的起始列，分類與空白列也包含在索引內。四欄須使用不同欄位並從同一列起算。
 
 ## Token
 
@@ -34,7 +34,7 @@ v8.13 的 CAD INPUT 可儲存圖塊名稱與屬性映射至 `app/local-settings.
 | `{LAYOUT_NAME}` | Layout 名稱 |
 | `{FILE_NAME}` | 來源檔名 |
 | `{SHEET_SIZE}` | 本次 DRAWING SIZE，預設 A1 |
-| `{ISSUED_THIS_BATCH}` | 一般預覽／輸出為 v 或空字串；XLS 修訂模式另有固定標記流程 |
+| `{ISSUED_THIS_BATCH}` | 勾選時標 v，取消時不新增批次欄或 Tender 標記 |
 | `{任意屬性名稱}` | 圖框中名稱相符的屬性，名稱不分大小寫 |
 
 找不到屬性時，Token 會變成空字串。
@@ -67,6 +67,8 @@ v8.13 的 CAD INPUT 可儲存圖塊名稱與屬性映射至 `app/local-settings.
 | DOOR SCHEDULE | DS |
 | DOOR DETAIL | DD |
 | MILLWORK DETAIL | DM、MW、JN |
+| LOOSE FURNITURE DETAIL | LF |
+| DECORATIVE LIGHTING DETAIL | DL |
 | OTHER DRAWINGS | 無相符證據時的預設分類 |
 
 圖名與圖號結果一致時為 high，單一來源可判斷時為 medium；兩者衝突或無法辨識時要求確認。人工分類須位於允許的分類清單中。
@@ -85,16 +87,8 @@ Drawing number 映射必填；Title 1–4 可設來源標籤或留空。圖名�
 
 掃描後開啟 DISCOVERED BLOCKS，可看見紙空間圖塊、數量與屬性標籤。點選名稱會替換輸入欄位，仍需保存並重掃。未找到圖框時也可使用此清單檢查實際名稱。
 
-掃描以 `cadInput.blockNames` 與 `cadInput.attributeMap` 傳入工作程序。`titleBlockName` 為舊設定欄位，應優先使用 CAD INPUT。自訂圖框或圖號標籤的路徑只會選用 2021 掃描器；來源包仍缺少完整 CAD 建置專案。
+掃描以 `cadInput.blockNames` 與 `cadInput.attributeMap` 傳入工作程序。`titleBlockName` 為舊設定欄位，應優先使用 CAD INPUT。優先使用 2021 掃描器。多個圖框同時符合時，請選取並確認本次發圖範圍。
 
-## 本機連接埠
 
-預設為 `4310`，原始碼啟動可透過環境變數 `PORT` 調整：
 
-~~~powershell
-$env:PORT = '4311'
-cd app
-npm start
-~~~
-
-此時開啟 [http://127.0.0.1:4311](http://127.0.0.1:4311)。免安裝啟動器原始碼未提供，其開啟網址是否跟隨 PORT 變更尚未確認。
+啟動與連接埠請見[架構與開發](ARCHITECTURE.md)。

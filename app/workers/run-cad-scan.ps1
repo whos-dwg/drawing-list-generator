@@ -5,54 +5,15 @@ param(
   [string]$ScanId,
   [string]$ApplicationVersion,
   [string]$ScanConfig,
+  [ValidateRange(1,600)][int]$TimeoutSeconds=600,
   [switch]$DetectOnly
 )
 $ErrorActionPreference = 'Stop'
 
-function Get-AutoCadInstallations {
-  $roots = @('C:\Program Files\Autodesk','C:\Program Files\Autodesk\AutoCAD 2026','C:\Program Files\Autodesk\AutoCAD 2021','C:\Program Files\Autodesk\AutoCAD 2018')
-  $found = @(foreach ($base in $roots) {
-    if (Test-Path -LiteralPath $base) {
-      Get-ChildItem -LiteralPath $base -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^AutoCAD\s+(2018|2021|2026)' } |
-        ForEach-Object {
-          $console = Join-Path $_.FullName 'accoreconsole.exe'
-          if (Test-Path -LiteralPath $console) {
-            [pscustomobject]@{ version=[int]$Matches[1]; path=$console }
-          }
-      }
-    }
-  })
-  # Some deployments use a localized/product-specific install folder. Consult
-  # Autodesk uninstall keys and locate accoreconsole.exe from InstallLocation.
-  $uninstallRoots = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*')
-  foreach ($keyRoot in $uninstallRoots) {
-    $found += @(Get-ItemProperty -Path $keyRoot -ErrorAction SilentlyContinue |
-      Where-Object { $_.DisplayName -match 'AutoCAD' -and $_.DisplayName -match '(2018|2021|2026)' -and $_.InstallLocation } |
-      ForEach-Object {
-        $m = [regex]::Match($_.DisplayName, '(2018|2021|2026)')
-        $console = Join-Path $_.InstallLocation 'accoreconsole.exe'
-        if ($m.Success -and (Test-Path -LiteralPath $console)) {
-          [pscustomobject]@{ version=[int]$m.Groups[1].Value; path=$console }
-        }
-      })
-  }
-  # Last-resort fallback for unusual/custom Autodesk paths. Limit the search
-  # to Autodesk program folders and derive the supported year from the path.
-  foreach ($searchRoot in @('C:\Program Files\Autodesk','C:\Program Files (x86)\Autodesk')) {
-    if (Test-Path -LiteralPath $searchRoot) {
-      $found += @(Get-ChildItem -LiteralPath $searchRoot -Filter 'accoreconsole.exe' -File -Recurse -ErrorAction SilentlyContinue |
-        ForEach-Object {
-          $m = [regex]::Match($_.FullName, '(?<!\d)(2018|2021|2026)(?!\d)')
-          if ($m.Success) { [pscustomobject]@{ version=[int]$m.Groups[1].Value; path=$_.FullName } }
-        })
-    }
-  }
-  @($found | Sort-Object version,path -Descending -Unique)
-}
+. (Join-Path $PSScriptRoot 'cad-installations.ps1')
 
 $app = Split-Path -Parent $PSScriptRoot
-$installations = @(Get-AutoCadInstallations | ForEach-Object {
+$installations = @(Get-WorkerInstallations | ForEach-Object {
   $scanner = Join-Path $app ("cad\" + $_.version + "\DrawingList.CadPlugin.dll")
   [pscustomobject]@{ version=$_.version; path=$_.path; scannerAvailable=(Test-Path -LiteralPath $scanner) }
 })
@@ -76,7 +37,8 @@ if($ScanConfig){
 }
 if ([string]::IsNullOrWhiteSpace($ScanId)) { $ScanId=(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[guid]::NewGuid().ToString('N').Substring(0,4).ToUpperInvariant() }
 if ([string]::IsNullOrWhiteSpace($DiagnosticLog)) {
-  $diagnosticRoot=Join-Path (Split-Path -Parent $app) 'logs\cad-diagnostics';New-Item -ItemType Directory -Force -Path $diagnosticRoot|Out-Null
+  $dataRoot=if ($env:DRAWING_LIST_DATA_DIR) {$env:DRAWING_LIST_DATA_DIR} else {Join-Path $env:LOCALAPPDATA 'DrawingList'}
+  $diagnosticRoot=Join-Path $dataRoot 'logs\cad-diagnostics';New-Item -ItemType Directory -Force -Path $diagnosticRoot|Out-Null
   $DiagnosticLog=Join-Path $diagnosticRoot ("scan_{0}_{1}.log" -f $ScanId,([IO.Path]::GetFileNameWithoutExtension($Dwg)-replace '[^A-Za-z0-9._-]','-'))
 }
 function Write-Diagnostic([string]$area,[string]$stage,[string]$detail=''){$line=(Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ss.fffZ')+" [$ScanId] [$area] $stage"+$(if($detail){" | $detail"});Add-Content -LiteralPath $DiagnosticLog -Value $line -Encoding UTF8}
@@ -86,29 +48,27 @@ if (!$usableInstallations.Count) { Write-Diagnostic 'SCAN RESULT' 'FAILED' 'stag
 
 $failures = @()
 foreach ($installation in $usableInstallations) {
-  if($installation.version -ne 2021 -and (($blockNames -join ',') -ne 'A1_TITLE_EN' -or $numberTag -ne 'DWG_NUMBER')){
-    $failures += "AutoCAD $($installation.version): configurable blocks require the validated AutoCAD 2021 scanner"
-    continue
-  }
   $plugin = Join-Path $app ("cad\" + $installation.version + "\DrawingList.CadPlugin.dll")
   if (!(Test-Path -LiteralPath $plugin)) {
     $failures += "AutoCAD $($installation.version): version-specific scanner is not installed"
     continue
   }
-  $tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("drawing-list-cad-" + [guid]::NewGuid().ToString('N'))
+  $tempParent = [IO.DirectoryInfo]::new([IO.Path]::GetTempPath())
+  $tempRoot = Join-Path $tempParent.FullName ("drawing-list-cad-" + [guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Path $tempRoot | Out-Null
   Write-Diagnostic 'SCAN' 'AUTOCAD_START_BEGIN' ("selectedVersion={0} executable={1} temporaryWorkingPath={2}" -f $installation.version,$installation.path,$tempRoot)
   try {
     $loadPlugin = Join-Path $tempRoot 'DrawingList.CadPlugin.dll'
     Copy-Item -LiteralPath $plugin -Destination $loadPlugin
+    if ($installation.version -eq 2026) {
+      $dependencyFile=[IO.Path]::ChangeExtension($plugin,'deps.json')
+      Copy-Item -LiteralPath $dependencyFile -Destination (Join-Path $tempRoot 'DrawingList.CadPlugin.deps.json')
+    }
     $script = Join-Path $tempRoot 'scan.scr'
     $stdoutFile = Join-Path $tempRoot 'accoreconsole.stdout.log'
     $stderrFile = Join-Path $tempRoot 'accoreconsole.stderr.log'
-    # AutoCAD used to receive the user's DWG through /i, which meant missing
-    # fonts and unresolved xrefs could interrupt startup before our scanner had
-    # a chance to run. The 2021 scanner now starts in a neutral session and
-    # opens the DWG as a side database, so it never activates layouts or xrefs.
-    $sideDatabaseScan = $installation.version -eq 2021
+    # All version-specific builds run the same side-database command. Starting
+    # in a neutral session avoids activating missing fonts or external refs.
     $quietCommands = @(
       '_.FILEDIA','0',
       '_.CMDDIA','0',
@@ -119,16 +79,28 @@ foreach ($installation in $usableInstallations) {
       '_.EXPERT','5',
       '_.FONTALT','simplex.shx'
     )
-    $scanCommand = if($sideDatabaseScan){'DLSCANFILE'}else{'DLSCAN'}
-    $commands = @($quietCommands + @('_.NETLOAD',('"' + $loadPlugin.Replace('\','/') + '"'),$scanCommand,'_.QUIT','Y')) -join "`n"
+    # The script parser in older Core Consoles expects legacy-encoded commands.
+    # Pass the absolute DLL path through the Windows process environment so
+    # Unicode directory names never go through the script file's encoding.
+    if ($loadPlugin -match '[^\x00-\x7F]') {
+      $env:DRAWING_LIST_PLUGIN=$loadPlugin
+      $loadCommands=@('(command "_.NETLOAD" (getenv "DRAWING_LIST_PLUGIN"))')
+    } else {
+      $loadCommands=@('_.NETLOAD',('"' + $loadPlugin.Replace('\','/') + '"'))
+    }
+    $commands = @($quietCommands + $loadCommands + @('DLSCANFILE','_.QUIT','Y')) -join "`n"
     [System.IO.File]::WriteAllText($script, $commands + "`n", [System.Text.Encoding]::ASCII)
-    $env:DRAWING_LIST_OUTPUT = $Output
+    # Never consume a failed previous engine's output.
+    $attemptOutput = Join-Path $tempRoot 'attempt.json'
+    $env:DRAWING_LIST_OUTPUT = $attemptOutput
+    $env:DRAWING_LIST_CAD_VERSION = [string]$installation.version
     $env:DRAWING_LIST_DWG = $Dwg
     $env:DRAWING_LIST_BLOCK_NAMES = $blockNames -join "`n"
     $env:DRAWING_LIST_NUMBER_TAG = $numberTag
     $env:DRAWING_LIST_DIAGNOSTIC_LOG = $DiagnosticLog
     $env:DRAWING_LIST_SCAN_ID = $ScanId
-    $processArguments = if($sideDatabaseScan){('/s "{0}" /l en-US' -f $script.Replace('"','\"'))}else{('/i "{0}" /s "{1}" /l en-US' -f $Dwg.Replace('"','\"'), $script.Replace('"','\"'))}
+    # Core Console uses its installed language; all scripted commands are global.
+    $processArguments = '/s "{0}"' -f $script
     $displayInvocation = ('"{0}" {1}' -f $installation.path, $processArguments)
     $workingDirectory=Split-Path -Parent $installation.path
     Write-Diagnostic 'AUTOCAD PROCESS' 'INVOCATION' ("executable={0} invocation={1} serializedArguments={2} workingDirectory={3}" -f $installation.path,$displayInvocation,$processArguments,$workingDirectory)
@@ -136,11 +108,14 @@ foreach ($installation in $usableInstallations) {
     $startedAt=Get-Date
     $process = Start-Process -FilePath $installation.path -ArgumentList $processArguments -WorkingDirectory $workingDirectory -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdoutFile -RedirectStandardError $stderrFile
     Write-Diagnostic 'SCAN' 'AUTOCAD_STARTED' ("pid={0} started={1:o}" -f $process.Id,$startedAt)
-    $completed=$process.WaitForExit(600000)
+    $completed=$process.WaitForExit($TimeoutSeconds*1000)
     if(!$completed){
-      Write-Diagnostic 'AUTOCAD PROCESS' 'TIMEOUT' ("pid={0} timeoutSec=600" -f $process.Id)
-      & taskkill.exe /PID $process.Id /T /F 2>$null | Out-Null
-      throw 'AutoCAD scanner exceeded the 10-minute safety timeout.'
+      Write-Diagnostic 'AUTOCAD PROCESS' 'TIMEOUT' ("pid={0} timeoutSec={1}" -f $process.Id,$TimeoutSeconds)
+      if (!$process.HasExited) {
+        & (Join-Path $env:SystemRoot 'System32\taskkill.exe') /PID $process.Id /T /F 2>$null | Out-Null
+        if (!$process.WaitForExit(5000)) { throw 'The timed-out scanner did not exit.' }
+      }
+      throw "AutoCAD scanner exceeded its $TimeoutSeconds-second time limit."
     }
     $process.Refresh();$endedAt=Get-Date;$duration=[math]::Round(($endedAt-$startedAt).TotalSeconds,3)
     $rawExitCode=$process.ExitCode
@@ -150,25 +125,30 @@ foreach ($installation in $usableInstallations) {
     $exitCodeSource='process';$exitCode=$rawExitCode
     if($null -eq $exitCode -or [string]::IsNullOrWhiteSpace([string]$exitCode)){
       $exitCodeSource='stdout-fallback'
-      if($nativeOutput -match 'ErrorStatus\s*=\s*(\d+)'){$exitCode=[int]$Matches[1]}elseif($nativeOutput -match 'DLSCAN_(?:OK|ERROR)'){$exitCode=0}else{$exitCode=-1}
+      if($nativeOutput -match 'ErrorStatus\s*=\s*(\d+)'){$exitCode=[int]$Matches[1]}elseif($nativeOutput -match '(?m)^\s*DLSCAN_OK\b'){$exitCode=0}else{$exitCode=-1}
     }
     Write-Diagnostic 'AUTOCAD PROCESS' 'PROCESS_RESULT' ("pid={0} started={1:o} ended={2:o} durationSec={3} exitCode={4} exitCodeSource={5}" -f $process.Id,$startedAt,$endedAt,$duration,$exitCode,$exitCodeSource)
     Add-Content -LiteralPath $DiagnosticLog -Value "--- AUTOCAD STDOUT ---`r`n$stdoutText`r`n--- AUTOCAD STDERR ---`r`n$stderrText`r`n--- PROCESS RESULT ---`r`nExitCode: $exitCode`r`nExitCodeSource: $exitCodeSource`r`nDuration: $duration sec" -Encoding UTF8
-    $outputExists=Test-Path -LiteralPath $Output;$outputSize=if($outputExists){(Get-Item -LiteralPath $Output).Length}else{0}
-    Write-Diagnostic 'OUTPUT' 'CHECK' ("path={0} exists={1} size={2}" -f $Output,$outputExists,$outputSize)
-    if ($exitCode -eq 0 -and $outputExists -and $outputSize -gt 0) {
-      Write-Diagnostic 'SCAN' 'OUTPUT_WRITTEN' ("path={0} size={1}" -f $Output,$outputSize)
-      exit 0
+    if (!(Test-Path -LiteralPath $attemptOutput -PathType Leaf)) { throw "Core Console exit $exitCode; no scan result." }
+    $report = Get-Content -LiteralPath $attemptOutput -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+    if ($report.status -ne 'ok') { throw "Scanner returned $($report.status): $($report.error.code) $($report.error.message)" }
+    if ($exitCode -ne 0 -or $nativeOutput -match '(?m)^\s*DLSCAN_ERROR\b') { throw "Core Console did not finish successfully (exit $exitCode)." }
+    if ($null -eq $report.layouts) { throw 'Scanner returned no layout collection.' }
+    if ($report.frameSchemaVersion -ne 1 -or $report.fieldEvaluation.version -ne 1) {
+      throw 'The installed scanner must support per-frame review and per-attribute field evaluation. Restore the current scanner package.'
     }
-    $detail = ($nativeOutput -replace '\s+', ' ').Trim()
-    if ($detail.Length -gt 500) { $detail = $detail.Substring(0,500) }
-    Write-Diagnostic 'SCAN RESULT' 'FAILED' ("stage=AUTOCAD_PROCESS exitCode={0} outputExists={1}" -f $exitCode,$outputExists)
-    $failures += "AutoCAD $($installation.version): exit $exitCode, no scanner output$(if($detail){": $detail"})"
+    [IO.File]::Copy($attemptOutput,[IO.Path]::GetFullPath($Output),$true)
+    Write-Diagnostic 'SCAN' 'OUTPUT_WRITTEN' ("path={0} selectedVersion={1} size={2}" -f $Output,$installation.version,(Get-Item -LiteralPath $Output).Length)
+    exit 0
   } catch {
     Write-Diagnostic 'SCAN RESULT' 'FAILED' ("stage=AUTOCAD_PROCESS exceptionType={0} message={1}" -f $_.Exception.GetType().FullName,($_.Exception.Message-replace '\s+',' '))
     $failures += "AutoCAD $($installation.version): $($_.Exception.Message)"
   } finally {
-    Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
+    $created=Get-Item -LiteralPath $tempRoot -Force -ErrorAction SilentlyContinue
+    if ($created -and $created.Parent.FullName.TrimEnd('\') -ieq $tempParent.FullName.TrimEnd('\') -and
+        $created.Name -match '^drawing-list-cad-[0-9a-f]{32}$' -and !($created.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+      Remove-Item -LiteralPath $created.FullName -Recurse -Force -ErrorAction SilentlyContinue
+    }
   }
 }
 throw ('Unable to read the DWG with the installed AutoCAD versions. ' + ($failures -join '; '))

@@ -3,8 +3,15 @@
 <main><section class="hero hero-cover" aria-label="Drawing List Generator"><img src="/assets/drawing-list-generator-cover.png" alt="From drawings, to a ready list — Drawing List Generator"></section>
 <nav id="steps"><button class="active">01 SELECT FILES</button><button>02 SCAN</button><button>03 REVIEW WARNINGS</button><button>04 GENERATE</button></nav>
 <section class="panel upload-grid"><label class="drop"><input id="dwg" type="file" accept=".dwg" multiple><strong>DWG</strong><span id="dwgName">SELECT ONE OR MORE DRAWINGS</span><em>Add files from different folders when needed</em></label><input id="dwgAdd" class="hidden" type="file" accept=".dwg" multiple><label class="drop"><input id="xlsx" type="file" accept=".xls,.xlsx"><strong>XLS</strong><span id="xlsxName">SELECT AN EXCEL TEMPLATE</span><em>Supports .xls / .xlsx and preserves formatting</em></label><div class="upload-actions"><button id="addDwg" class="utility" type="button">＋ ADD DWG</button><button id="reimport" class="utility" type="button">↻ CLEAR</button><button id="scan" class="primary">SCAN DRAWINGS <span>→</span></button></div><div class="user-options"><label>DRAWING SIZE<input id="sheetSize" value="A1"></label><label class="batch"><input id="batch" type="checkbox" checked><span>CURRENT BATCH</span></label><small>Optional output values applied to drawing rows</small></div></section>
+<section id="batchScanStatus" class="batch-scan-status hidden">
+  <div><p id="batchScanSummary" role="status"></p><button id="retryFailed" class="utility hidden" type="button">重試失敗檔案</button></div>
+  <details id="batchDetails"><summary>檔案明細</summary><ol id="batchFiles"></ol></details>
+  <label id="partialBatchLabel" class="hidden"><input id="partialBatch" type="checkbox">我已核對失敗檔案，本次只匯出成功讀取的圖紙</label>
+</section>
 <section id="admin" class="panel admin hidden">
-  <div class="mapping-title"><p class="eyebrow">ADMIN / PRESET SETTINGS</p><h2>Input & output</h2><p>指定圖框、屬性與 Excel 寫入位置。</p><button id="openDiagnostics" class="utility" type="button">OPEN DIAGNOSTIC FOLDER</button></div>
+  <div class="mapping-title"><p class="eyebrow">ADMIN / PRESET SETTINGS</p><h2>Input & output</h2><p>指定圖框、屬性與 Excel 寫入位置。</p><button id="openDiagnostics" class="utility" type="button">OPEN DIAGNOSTIC FOLDER</button>
+    <details class="local-data"><summary>本機掃描資料</summary><p>圖框快取與診斷紀錄保留 30 天。</p><button id="clearLocalData" class="utility" type="button">立即清除快取與診斷紀錄</button><p id="clearDataStatus" role="status"></p></details>
+  </div>
   <div class="mapping-config">
     <details class="cad-input-settings" open>
       <summary>CAD INPUT / 圖框與屬性</summary>
@@ -22,5 +29,5 @@
   </div>
 </section>
 <section id="workspace" class="hidden"><div class="section-head"><div><p class="eyebrow">SCAN RESULT</p><h2>Review drawings, classification & warnings</h2></div><div id="metrics" class="metrics"></div></div><div id="issues"></div><div class="table-wrap"><table><thead><tr><th>IN</th><th>#</th><th>LAYOUT</th><th>DWG NUMBER</th><th>DRAWING TITLE</th><th>CLASSIFICATION</th><th>STATUS</th></tr></thead><tbody id="cadRows"></tbody></table></div>
-<div id="excelPreview"><div class="section-head"><div><p class="eyebrow">READY TO GENERATE</p><h2>Excel write preview</h2></div><button id="generate" class="primary generate">GENERATE DRAWING LIST <span>↓</span></button></div><div class="table-wrap"><table><thead><tr><th>ITEM</th><th>LAYOUT</th><th>TARGET CELL / VALUE</th></tr></thead><tbody id="previewRows"></tbody></table></div></div></section>
+<div id="excelPreview"><div class="section-head"><div><h2>Excel write preview</h2><p id="registerSummary" role="status" aria-live="polite"></p><div id="worksheetChoices" class="sheet-choices hidden"></div></div><div class="register-actions"><button id="refreshPreview" class="utility" type="button">更新預覽</button><button id="generate" class="primary generate" disabled>GENERATE DRAWING LIST <span>↓</span></button></div></div><div class="table-wrap"><table class="register-table"><thead><tr id="registerColumns"></tr></thead><tbody id="previewRows"></tbody></table></div></div></section>
 </main><button id="backToTop" class="back-to-top" type="button" aria-label="Back to top" title="Back to top">↑</button><footer>FILES NEVER LEAVE THIS MACHINE <span>•</span> SCAN CACHE ENABLED <span>•</span> AUTOCAD 2021 VALIDATED</footer><script type="module" src="/app.js"></script></body></html>

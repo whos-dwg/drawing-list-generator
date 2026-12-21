@@ -23,12 +23,16 @@
     "DOOR SCHEDULE",
     "DOOR DETAIL",
     "MILLWORK DETAIL",
+    "LOOSE FURNITURE DETAIL",
+    "DECORATIVE LIGHTING DETAIL",
     "OTHER DRAWINGS"
   ],
   "classificationRules": [
     {"name": "DOOR SCHEDULE", "keywords": ["DOOR SCHEDULE"]},
     {"name": "DOOR DETAIL", "keywords": ["DOOR DETAIL"]},
     {"name": "MILLWORK DETAIL", "keywords": ["MILLWORK", "JOINERY"]},
+    {"name": "LOOSE FURNITURE DETAIL", "keywords": ["LOOSE FURNITURE DETAIL"]},
+    {"name": "DECORATIVE LIGHTING DETAIL", "keywords": ["DECORATIVE LIGHTING DETAIL"]},
     {"name": "PLANS & ELEVATIONS", "keywords": ["PLAN", "ELEVATION"]},
     {"name": "DETAILS", "keywords": ["DETAIL", "SECTION"]}
   ],
@@ -37,7 +41,9 @@
     {"name": "DETAILS", "codes": ["DC", "DW", "DF"]},
     {"name": "DOOR SCHEDULE", "codes": ["DS"]},
     {"name": "DOOR DETAIL", "codes": ["DD"]},
-    {"name": "MILLWORK DETAIL", "codes": ["DM", "MW", "JN"]}
+    {"name": "MILLWORK DETAIL", "codes": ["DM", "MW", "JN"]},
+    {"name": "LOOSE FURNITURE DETAIL", "codes": ["LF"]},
+    {"name": "DECORATIVE LIGHTING DETAIL", "codes": ["DL"]}
   ],
   "outputFields": [
     {"name": "Drawing Number", "startCell": "A9", "formula": "{DWG_NUMBER}", "transforms": [{"type": "trim"}]},

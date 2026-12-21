@@ -68,18 +68,20 @@ test('keeps drawings in the same nonstandard detail family consecutive',()=>{
   assert.deepEqual(preview.rows.slice(first,first+4).map(row=>row.drawing.attributes.DWG_NUMBER),['L1.B-DL-201','L1.B-DL-203','L1.B-DL-203-1','L1.B-DL-204']);
 });
 
-test('rebuilds a CTAB-backed drawing number from the scanned layout name',()=>{
+test('literal Model suffix is left untouched',()=>{
   const scan={layouts:[{layout:'LF-326',warnings:[],attributes:{DWG_NUMBER:'L2-Model'}}]};
   normalizeScanResult(scan);
-  assert.equal(scan.layouts[0].attributes.DWG_NUMBER,'L2-LF-326');
+  assert.equal(scan.layouts[0].attributes.DWG_NUMBER,'L2-Model');
   assert.deepEqual(scan.layouts[0].warnings,[]);
 });
 
-test('resolves each layout when a multi-layout DWG repeats the last CTAB result',()=>{
+test('literal repeated layout suffixes remain duplicate drawing numbers',()=>{
   const scan={layouts:[
     {layout:'LF-203',warnings:[],attributes:{DWG_NUMBER:'L1.B-LF-203-1'}},
     {layout:'LF-203-1',warnings:[],attributes:{DWG_NUMBER:'L1.B-LF-203-1'}}
   ]};
   normalizeScanResult(scan);
-  assert.deepEqual(scan.layouts.map(x=>x.attributes.DWG_NUMBER),['L1.B-LF-203','L1.B-LF-203-1']);
+  assert.deepEqual(scan.layouts.map(x=>x.attributes.DWG_NUMBER),['L1.B-LF-203-1','L1.B-LF-203-1']);
+  for(const row of scan.layouts){row.included=true;row.attributes.DRAWING_TITLE_1='LOOSE FURNITURE DETAIL'}
+  assert.ok(buildPreview(scan,defaultPreset).issues.some(x=>x.code==='DUPLICATE_DWG_NUMBER'&&x.severity==='error'));
 });

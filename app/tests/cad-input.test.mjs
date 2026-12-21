@@ -17,7 +17,7 @@ test('normalizes multiple exact block names and case-insensitive attribute tags'
 test('custom tags drive classification, validation, and Excel cells while raw tags stay intact',()=>{
   const preview=buildPreview(scan(),{...structuredClone(defaultPreset),cadInput:config});
   const row=preview.rows.find(row=>row.kind==='drawing');
-  assert.equal(row.category,'DETAILS');
+  assert.equal(row.category,'LOOSE FURNITURE DETAIL');
   assert.equal(row.cells.A10,'L2-LF-203');
   assert.equal(row.cells.B10,'RESTAURANT LOOSE FURNITURE DETAILS 家具詳圖');
   assert.equal(row.drawing.attributes.DRAWING_TITLE_2,'');
@@ -45,8 +45,8 @@ test('a changed block selection blocks export until the drawings are scanned aga
   assert.deepEqual(buildPreview(scan(),preset).issues.map(issue=>issue.code),['SCAN_BLOCK_CONFIG_CHANGED']);
 });
 
-test('custom number tags retain silent multi-layout correction and supplement ordering',()=>{
-  const value={cadInput:config,layouts:['LF-203-1','LF-203'].map(layout=>({layout,included:true,warnings:[],attributes:{...raw,sheet_id:'L2-LF-203-1'}}))};
+test('already evaluated custom numbers keep supplement ordering',()=>{
+  const value={cadInput:config,layouts:['LF-203-1','LF-203'].map(layout=>({layout,included:true,warnings:[],attributes:{...raw,sheet_id:'L2-'+layout}}))};
   const preview=buildPreview(value,{...structuredClone(defaultPreset),cadInput:config});
   assert.deepEqual(preview.rows.filter(row=>row.kind==='drawing').map(row=>row.cells[Object.keys(row.cells).find(address=>address.startsWith('A'))]),['L2-LF-203','L2-LF-203-1']);
   assert.ok(!preview.issues.some(issue=>issue.code==='DUPLICATE_DWG_NUMBER'||issue.code.startsWith('LAYOUT_FIELD_RESOLVED')));

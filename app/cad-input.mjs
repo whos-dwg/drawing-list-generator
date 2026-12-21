@@ -28,8 +28,11 @@ export function sameBlockSelection(left, right) {
 }
 
 export function mapCadAttributes(rawAttributes, config) {
-  const source = new Map(Object.entries(rawAttributes ?? {}).map(([tag, value]) => [tag.toUpperCase(), value]));
-  const attributes = {...rawAttributes};
+  const entries = Object.entries(rawAttributes ?? {});
+  const source = new Map(entries.map(([tag, value]) => [tag.toUpperCase(), value]));
+  // Each reserved output has one key. Its original spelling and value remain
+  // in rawAttributes for diagnostics and for remapping a previous scan.
+  const attributes = Object.fromEntries(entries.filter(([tag]) => !canonicalAttributeTags.includes(tag.toUpperCase())));
   for (const tag of canonicalAttributeTags) {
     const sourceTag = config.attributeMap[tag];
     attributes[tag] = sourceTag ? String(source.get(sourceTag) ?? '') : '';
