@@ -10,7 +10,7 @@ Read title blocks across AutoCAD layouts, review classifications and update an E
 
 ## What changed
 
-With **CURRENT BATCH** selected, the **Tender** row receives a `v` in the same column as the drawings issued in that batch. Previous marks stay in their original columns.
+With **CURRENT BATCH** selected, provided that a footer containing issuance information has been configured, the **Tender** row receives a `v` in the same column as the drawings issued in that batch. Previous marks stay in their original columns.
 
 - Five spacer rows precede a five-row Purpose of Issue legend. The print area ends at the legend. Excel uses the available printer’s page metrics to keep it with the last drawings.
 - LF and DL now have separate LOOSE FURNITURE DETAIL and DECORATIVE LIGHTING DETAIL sections. Unambiguous older numbers in DETAILS move to the appropriate section with their issue history.
